@@ -44,6 +44,11 @@ size_t S2SidecarIndexManager::cache_entry_count() const {
     return _cache.size();
 }
 
+void S2SidecarIndexManager::clear_cache_for_test() {
+    std::lock_guard<std::mutex> lk(_mu);
+    _cache.clear();
+}
+
 std::string S2SidecarIndexManager::_make_cache_key(const std::string& data_file_path, int64_t file_length) const {
     return data_file_path + ":" + std::to_string(file_length);
 }
@@ -67,6 +72,10 @@ std::shared_ptr<S2PointIndexReader> S2SidecarIndexManager::get_cached(const std:
     }
 
     // Try loading from disk
+    if (!config::enable_iceberg_parquet_external_s2_sidecar_persist) {
+        return nullptr;
+    }
+
     std::string sidecar_path = _make_cache_path(key);
     auto reader = std::make_shared<S2PointIndexReader>();
     Status st = reader->open(sidecar_path);
@@ -83,16 +92,26 @@ StatusOr<std::shared_ptr<S2PointIndexReader>> S2SidecarIndexManager::build_and_c
         const std::string& data_file_path, int64_t file_length, uint32_t num_rows, const S2IndexSoA& soa,
         double min_lat, double max_lat, double min_lng, double max_lng) {
     std::string key = _make_cache_key(data_file_path, file_length);
-    std::string sidecar_path = _make_cache_path(key);
-
-    // Ensure cache directory exists
-    std::error_code ec;
-    std::filesystem::create_directories(std::filesystem::path(sidecar_path).parent_path(), ec);
-
-    RETURN_IF_ERROR(_write_sidecar(sidecar_path, num_rows, soa, min_lat, max_lat, min_lng, max_lng));
-
     auto reader = std::make_shared<S2PointIndexReader>();
-    RETURN_IF_ERROR(reader->open(sidecar_path));
+
+    if (config::enable_iceberg_parquet_external_s2_sidecar_persist) {
+        std::string sidecar_path = _make_cache_path(key);
+
+        // Ensure cache directory exists
+        std::error_code ec;
+        std::filesystem::create_directories(std::filesystem::path(sidecar_path).parent_path(), ec);
+
+        RETURN_IF_ERROR(_write_sidecar(sidecar_path, num_rows, soa, min_lat, max_lat, min_lng, max_lng));
+        RETURN_IF_ERROR(reader->open(sidecar_path));
+    } else {
+        std::string cache_key = "mem://" + key;
+        std::string sidecar_path = _make_cache_path(cache_key);
+        std::error_code ec;
+        std::filesystem::create_directories(std::filesystem::path(sidecar_path).parent_path(), ec);
+        RETURN_IF_ERROR(_write_sidecar(sidecar_path, num_rows, soa, min_lat, max_lat, min_lng, max_lng));
+        RETURN_IF_ERROR(reader->open(sidecar_path));
+        std::filesystem::remove(sidecar_path, ec);
+    }
 
     {
         std::lock_guard<std::mutex> lk(_mu);

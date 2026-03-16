@@ -29,10 +29,14 @@ protected:
         _test_dir = std::filesystem::temp_directory_path() / "s2_sidecar_test";
         std::filesystem::create_directories(_test_dir);
         config::s2_sidecar_index_cache_dir = _test_dir.string();
+        config::enable_iceberg_parquet_external_s2_sidecar_persist = true;
+        S2SidecarIndexManager::instance()->clear_cache_for_test();
     }
 
     void TearDown() override {
         config::s2_sidecar_index_cache_dir = "";
+        config::enable_iceberg_parquet_external_s2_sidecar_persist = true;
+        S2SidecarIndexManager::instance()->clear_cache_for_test();
         std::filesystem::remove_all(_test_dir);
     }
 
@@ -111,6 +115,23 @@ TEST_F(S2SidecarIndexManagerTest, CacheEntryCount) {
     ASSERT_TRUE(r2.ok());
 
     EXPECT_GE(mgr->cache_entry_count(), initial + 2);
+}
+
+TEST_F(S2SidecarIndexManagerTest, BuildWithoutPersistStillCachesInMemory) {
+    config::enable_iceberg_parquet_external_s2_sidecar_persist = false;
+    auto* mgr = S2SidecarIndexManager::instance();
+
+    S2IndexSoA soa;
+    soa.cell_ids = {42, 84};
+    soa.row_ids = {0, 1};
+
+    auto result = mgr->build_and_cache("/test/in_memory.parquet", 777, 2, soa, 0, 1, 0, 1);
+    ASSERT_TRUE(result.ok());
+    ASSERT_NE(result.value(), nullptr);
+
+    auto cached = mgr->get_cached("/test/in_memory.parquet", 777);
+    ASSERT_NE(cached, nullptr);
+    EXPECT_EQ(cached->num_rows(), 2);
 }
 
 } // namespace starrocks

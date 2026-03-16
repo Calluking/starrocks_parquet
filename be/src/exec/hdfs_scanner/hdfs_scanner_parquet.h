@@ -21,6 +21,8 @@ namespace parquet {
 class FileReader;
 }
 
+class S2PointIndexReader;
+
 class HdfsParquetScanner final : public HdfsScanner {
 public:
     HdfsParquetScanner() : _skip_rows_ctx(std::make_shared<SkipRowsContext>()){};
@@ -33,8 +35,14 @@ public:
     void do_update_counter(HdfsScanProfile* profile) override;
 
 private:
+    bool _can_use_external_s2_sidecar() const;
+    Status _prepare_external_s2_sidecar(RuntimeState* runtime_state);
+    StatusOr<std::shared_ptr<S2PointIndexReader>> _build_external_s2_sidecar(RuntimeState* runtime_state);
+    Status _install_external_s2_pruning(const std::shared_ptr<S2PointIndexReader>& sidecar_reader);
+
     std::shared_ptr<parquet::FileReader> _reader = nullptr;
     SkipRowsContextPtr _skip_rows_ctx;
+    bool _no_data_by_external_s2_sidecar = false;
 };
 
 } // namespace starrocks

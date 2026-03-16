@@ -53,6 +53,7 @@ public:
 
     std::string cache_dir() const;
     size_t cache_entry_count() const;
+    void clear_cache_for_test();
 
 private:
     S2SidecarIndexManager() = default;

@@ -45,11 +45,14 @@ public:
 
     // Parse WKT once and compute both covering and bounding box.
     static std::optional<S2CoveringAndBBox> compute_covering_and_bbox(const std::string& wkt, int max_cells = 30,
-                                                                       int max_level = 20);
+                                                                      int max_level = 20);
 
     // Check if a point (lat/lng degrees) falls within any of the covering cells.
     // The covering_cell_ids must be sorted.
     static bool point_in_covering(double lat_deg, double lng_deg, const std::vector<uint64_t>& covering_cell_ids);
+
+    // Convert a point in degrees to the corresponding S2 cell id.
+    static uint64_t point_cell_id(double lat_deg, double lng_deg);
 };
 
 } // namespace starrocks

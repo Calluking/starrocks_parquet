@@ -293,11 +293,24 @@ Status FileReader::_init_group_readers() {
             continue;
         }
 
+        _group_reader_param.stats->parquet_total_row_groups += 1;
+
+        int64_t num_rows = _file_metadata->t_metadata().row_groups[i].num_rows;
+        if (_skip_rows_ctx != nullptr && _skip_rows_ctx->has_skip_rows()) {
+            uint64_t skipped_rows = _skip_rows_ctx->deletion_bitmap->get_range_cardinality(
+                    row_group_first_row, row_group_first_row + num_rows);
+            if (skipped_rows >= static_cast<uint64_t>(num_rows)) {
+                _group_reader_param.stats->parquet_filtered_row_groups += 1;
+                if (_skip_rows_ctx->has_external_spatial_skip_rows) {
+                    _group_reader_param.stats->external_s2_sidecar_pruned_row_groups += 1;
+                }
+                continue;
+            }
+        }
+
         auto row_group_reader = std::make_shared<GroupReader>(_group_reader_param, i, _skip_rows_ctx,
                                                               row_group_first_row, row_group_first_row_id);
         RETURN_IF_ERROR(row_group_reader->init());
-
-        _group_reader_param.stats->parquet_total_row_groups += 1;
 
         RETURN_IF_ERROR(_collect_row_group_io(row_group_reader));
         // You should call row_group_reader->init() before _filter_group()
@@ -308,7 +321,6 @@ Status FileReader::_init_group_readers() {
         }
 
         _row_group_readers.emplace_back(row_group_reader);
-        int64_t num_rows = _file_metadata->t_metadata().row_groups[i].num_rows;
         // for skip rows which already deleted
         if (_skip_rows_ctx != nullptr && _skip_rows_ctx->has_skip_rows()) {
             uint64_t deletion_rows = _skip_rows_ctx->deletion_bitmap->get_range_cardinality(

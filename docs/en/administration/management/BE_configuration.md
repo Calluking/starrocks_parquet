@@ -3476,6 +3476,42 @@ When this value is set to less than `0`, the system uses the product of its abso
 - Description: Maximum number of bytes to read from the INFO logfile and show on the BE debug webserver's log page. The handler uses this value to compute a seek offset (showing the last N bytes) to avoid reading or serving very large log files. If the logfile is smaller than this value the whole file is shown. Note: in the current implementation the code that reads and serves the INFO log is commented out and the handler reports that the INFO log file couldn't be opened, so this parameter may have no effect unless the log-serving code is enabled.
 - Introduced in: v3.2.0
 
+##### s2_sidecar_index_cache_dir
+
+- Default: `${STARROCKS_HOME}/data/s2_index_cache/` when unset
+- Type: String
+- Unit: -
+- Is mutable: Yes
+- Description: Directory used by BE to store external `.s2pi` sidecar files for Iceberg/Parquet spatial acceleration. When empty, StarRocks falls back to `${STARROCKS_HOME}/data/s2_index_cache/`. Use a fast local disk if repeated `ST_Contains()` queries on Iceberg Parquet point data should reuse previously built sidecars across queries and restarts. Restart is not required, but new scanners use the updated directory only for subsequent sidecar lookups/builds.
+- Introduced in: v4.1
+
+##### s2_sidecar_index_cache_max_bytes
+
+- Default: 10737418240
+- Type: Long
+- Unit: Bytes
+- Is mutable: Yes
+- Description: Maximum total size budget reserved for external S2 sidecar cache files. This setting controls how much local disk space may be used for cached `.s2pi` artifacts generated from Iceberg/Parquet data files. Increase it when many large Parquet files are queried repeatedly and sidecar reuse is desirable; decrease it if local disk pressure is a concern. Restart is not required.
+- Introduced in: v4.1
+
+##### enable_iceberg_parquet_external_s2_sidecar_build
+
+- Default: true
+- Type: Boolean
+- Unit: -
+- Is mutable: Yes
+- Description: Whether BE may build an external `.s2pi` sidecar on first read for Iceberg Parquet scans accelerated by `ST_Contains()`. When enabled, a cache miss can trigger a one-time geometry-column build pass so later queries prune rows earlier in the Parquet read path. Disable it if you want Iceberg spatial queries to use only existing cached sidecars and otherwise fall back to the chunk-level spatial filter. Restart is not required.
+- Introduced in: v4.1
+
+##### enable_iceberg_parquet_external_s2_sidecar_persist
+
+- Default: true
+- Type: Boolean
+- Unit: -
+- Is mutable: Yes
+- Description: Whether external S2 sidecars built for Iceberg Parquet scans are persisted in `s2_sidecar_index_cache_dir` and reused across BE restarts. When set to `false`, StarRocks still allows query-local/in-memory sidecar reuse within the running BE process, but the generated sidecars are not kept on disk after build. Disable it if you want acceleration without leaving persisted cache artifacts on local storage. Restart is not required.
+- Introduced in: v4.1
+
 ### Removed parameters
 
 ##### enable_bit_unpack_simd

@@ -1927,4 +1927,9 @@ CONF_mDouble(predicate_sampling_trigger_selectivity_threshold, "0.2");
 CONF_mString(s2_sidecar_index_cache_dir, "");
 // Maximum total size in bytes of cached S2 sidecar index files. Default 10 GB.
 CONF_mInt64(s2_sidecar_index_cache_max_bytes, "10737418240");
+// Whether Iceberg/Parquet scans may build external S2 sidecars on first read.
+CONF_mBool(enable_iceberg_parquet_external_s2_sidecar_build, "true");
+// Whether Iceberg/Parquet external S2 sidecars should be persisted on disk in the sidecar cache directory.
+// If false, sidecars stay query-local/in-memory only.
+CONF_mBool(enable_iceberg_parquet_external_s2_sidecar_persist, "true");
 } // namespace starrocks::config

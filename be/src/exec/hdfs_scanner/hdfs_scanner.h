@@ -46,6 +46,7 @@ using HdfsSplitContextPtr = std::unique_ptr<HdfsSplitContext>;
 
 struct SkipRowsContext {
     DeletionBitmapPtr deletion_bitmap;
+    bool has_external_spatial_skip_rows = false;
 
     bool has_skip_rows() { return deletion_bitmap != nullptr && !deletion_bitmap->empty(); }
 };
@@ -140,6 +141,15 @@ struct HdfsScanStats {
     int64_t deletion_vector_build_ns = 0;
     int64_t deletion_vector_build_count = 0;
     int64_t build_rowid_filter_ns = 0;
+
+    // external S2 sidecar for Iceberg/Parquet
+    int64_t external_s2_sidecar_hit_files = 0;
+    int64_t external_s2_sidecar_miss_files = 0;
+    int64_t external_s2_sidecar_build_ns = 0;
+    int64_t external_s2_sidecar_query_ns = 0;
+    int64_t external_s2_sidecar_pruned_row_groups = 0;
+    int64_t external_s2_sidecar_pruned_rows = 0;
+    int64_t external_s2_sidecar_fallback_files = 0;
 
     // reader filter info
     OptimizationCounter _optimzation_counter{};

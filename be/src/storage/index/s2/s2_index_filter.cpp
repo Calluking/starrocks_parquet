@@ -241,4 +241,8 @@ bool S2IndexFilter::point_in_covering(double lat_deg, double lng_deg,
     return false;
 }
 
+uint64_t S2IndexFilter::point_cell_id(double lat_deg, double lng_deg) {
+    return S2CellId(S2LatLng::FromDegrees(lat_deg, lng_deg)).id();
+}
+
 } // namespace starrocks

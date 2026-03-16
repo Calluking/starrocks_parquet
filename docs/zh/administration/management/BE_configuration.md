@@ -3456,6 +3456,42 @@ curl http://<BE_IP>:<BE_HTTP_PORT>/varz
 - 描述: 从 INFO 日志文件读取并在 BE 调试 Web Server 的日志页面上显示的最大字节数。该处理器使用此值计算一个 seek 偏移量（显示最后 N 字节），以避免读取或提供非常大的日志文件。如果日志文件小于该值则显示整个文件。注意：在当前实现中，用于读取并服务 INFO 日志的代码被注释掉了，处理器会报告无法打开 INFO 日志文件，因此除非启用日志服务代码，否则此参数可能无效。
 - 引入版本: v3.2.0
 
+##### s2_sidecar_index_cache_dir
+
+- 默认值：未设置时为 `${STARROCKS_HOME}/data/s2_index_cache/`
+- 类型：String
+- 单位：-
+- 是否动态：是
+- 描述：BE 用于存放 Iceberg/Parquet 空间加速 `.s2pi` sidecar 文件的目录。若该值为空，StarRocks 会回退到 `${STARROCKS_HOME}/data/s2_index_cache/`。如果希望重复执行的 Iceberg Parquet 点数据 `ST_Contains()` 查询复用已构建的 sidecar，请将其配置到本地高速磁盘。修改后无需重启，但只会影响后续新的 sidecar 查找和构建。
+- 引入版本：v4.1
+
+##### s2_sidecar_index_cache_max_bytes
+
+- 默认值：10737418240
+- 类型：Long
+- 单位：Bytes
+- 是否动态：是
+- 描述：外部 S2 sidecar 缓存可使用的最大本地磁盘空间预算。该参数限制 Iceberg/Parquet 数据文件生成的 `.s2pi` 缓存文件总大小。若有大量大型 Parquet 文件会被重复查询，可适当增大该值以提高 sidecar 复用率；如果本地磁盘空间紧张，则可调小。修改后无需重启。
+- 引入版本：v4.1
+
+##### enable_iceberg_parquet_external_s2_sidecar_build
+
+- 默认值：true
+- 类型：Boolean
+- 单位：-
+- 是否动态：是
+- 描述：是否允许 BE 在 Iceberg Parquet `ST_Contains()` 空间查询首次命中缓存缺失时构建外部 `.s2pi` sidecar。启用后，首次查询可能会对几何列执行一次构建扫描，以便后续查询能够在 Parquet 读取更早阶段裁剪行。关闭后，仅使用已有 sidecar；若没有命中，则退回到当前的 chunk 级空间过滤路径。修改后无需重启。
+- 引入版本：v4.1
+
+##### enable_iceberg_parquet_external_s2_sidecar_persist
+
+- 默认值：true
+- 类型：Boolean
+- 单位：-
+- 是否动态：是
+- 描述：是否将 Iceberg Parquet 空间查询构建出的外部 S2 sidecar 持久化到 `s2_sidecar_index_cache_dir`，并在 BE 重启后继续复用。设置为 `false` 时，StarRocks 仍允许在当前运行中的 BE 进程内进行查询级/内存级复用，但不会在本地磁盘上保留这些 sidecar 文件。若希望获得加速但不留下持久化缓存文件，可关闭该参数。修改后无需重启。
+- 引入版本：v4.1
+
 ### 已移除的参数
 
 ##### enable_bit_unpack_simd
