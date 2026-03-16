@@ -403,6 +403,34 @@ check_tool()
     return 1
 }
 
+sync_generated_code_to_be() {
+    local gensrc_gen_dir="${STARROCKS_HOME}/gensrc/build/gen_cpp"
+    local be_gen_dir="${STARROCKS_HOME}/be/src/gen_cpp"
+    local be_gen_build_dir="${be_gen_dir}/build/gen_cpp"
+    local be_opcode_dir="${be_gen_dir}/opcode"
+
+    if [ ! -d "${gensrc_gen_dir}" ]; then
+        echo "Error: generated code directory '${gensrc_gen_dir}' does not exist"
+        exit 1
+    fi
+
+    mkdir -p "${be_gen_dir}" "${be_gen_build_dir}" "${be_opcode_dir}"
+
+    if command -v rsync >/dev/null 2>&1; then
+        rsync -a "${gensrc_gen_dir}/" "${be_gen_dir}/"
+        rsync -a "${gensrc_gen_dir}/" "${be_gen_build_dir}/"
+        if [ -d "${gensrc_gen_dir}/opcode" ]; then
+            rsync -a "${gensrc_gen_dir}/opcode/" "${be_opcode_dir}/"
+        fi
+    else
+        cp -a "${gensrc_gen_dir}/." "${be_gen_dir}/"
+        cp -a "${gensrc_gen_dir}/." "${be_gen_build_dir}/"
+        if [ -d "${gensrc_gen_dir}/opcode" ]; then
+            cp -a "${gensrc_gen_dir}/opcode/." "${be_opcode_dir}/"
+        fi
+    fi
+}
+
 # check protoc and thrift
 for tool in protoc thrift
 do
@@ -421,6 +449,7 @@ if [ ${BUILD_BE} -eq 1 ] || [ ${BUILD_FORMAT_LIB} -eq 1 ] ; then
     fi
     # DO NOT using parallel make(-j) for gensrc
     make
+    sync_generated_code_to_be
 fi
 cd ${STARROCKS_HOME}
 
